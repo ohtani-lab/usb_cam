@@ -342,41 +342,35 @@ void UsbCamNode::set_v4l2_params()
     m_camera->set_v4l_parameter("gain", m_parameters.gain);
   }
 
-  // check auto white balance
-  if (m_parameters.auto_white_balance) {
-    m_camera->set_v4l_parameter("white_balance_temperature_auto", 1);
-    RCLCPP_INFO(this->get_logger(), "Setting 'white_balance_temperature_auto' to %d", 1);
-  } else {
-    RCLCPP_INFO(this->get_logger(), "Setting 'white_balance' to %d", m_parameters.white_balance);
-    m_camera->set_v4l_parameter("white_balance_temperature_auto", 0);
-    m_camera->set_v4l_parameter("white_balance_temperature", m_parameters.white_balance);
+  // Set the automatic modes before applying any requested manual values.
+  const int auto_white_balance = m_parameters.auto_white_balance ? 1 : 0;
+  if (m_camera->set_v4l_control(V4L2_CID_AUTO_WHITE_BALANCE, auto_white_balance)) {
+    RCLCPP_INFO(this->get_logger(), "Set auto white balance to %d", auto_white_balance);
+  }
+  if (!m_parameters.auto_white_balance &&
+    m_camera->set_v4l_control(V4L2_CID_WHITE_BALANCE_TEMPERATURE, m_parameters.white_balance))
+  {
+    RCLCPP_INFO(this->get_logger(), "Set white balance to %d", m_parameters.white_balance);
   }
 
-  // check auto exposure
-  if (!m_parameters.autoexposure) {
-    RCLCPP_INFO(this->get_logger(), "Setting 'exposure_auto' to %d", 1);
-    RCLCPP_INFO(this->get_logger(), "Setting 'exposure' to %d", m_parameters.exposure);
-    // turn down exposure control (from max of 3)
-    m_camera->set_v4l_parameter("exposure_auto", 1);
-    // change the exposure level
-    m_camera->set_v4l_parameter("exposure_absolute", m_parameters.exposure);
-  } else {
-    RCLCPP_INFO(this->get_logger(), "Setting 'exposure_auto' to %d", 3);
-    m_camera->set_v4l_parameter("exposure_auto", 3);
+  const int exposure_mode =
+    m_parameters.autoexposure ? V4L2_EXPOSURE_APERTURE_PRIORITY : V4L2_EXPOSURE_MANUAL;
+  if (m_camera->set_v4l_control(V4L2_CID_EXPOSURE_AUTO, exposure_mode)) {
+    RCLCPP_INFO(this->get_logger(), "Set exposure mode to %d", exposure_mode);
+  }
+  if (!m_parameters.autoexposure &&
+    m_camera->set_v4l_control(V4L2_CID_EXPOSURE_ABSOLUTE, m_parameters.exposure))
+  {
+    RCLCPP_INFO(this->get_logger(), "Set exposure to %d", m_parameters.exposure);
   }
 
-  // check auto focus
-  if (m_parameters.autofocus) {
-    m_camera->set_auto_focus(1);
-    RCLCPP_INFO(this->get_logger(), "Setting 'focus_auto' to %d", 1);
-    m_camera->set_v4l_parameter("focus_auto", 1);
-  } else {
-    RCLCPP_INFO(this->get_logger(), "Setting 'focus_auto' to %d", 0);
-    m_camera->set_v4l_parameter("focus_auto", 0);
-    if (m_parameters.focus >= 0) {
-      RCLCPP_INFO(this->get_logger(), "Setting 'focus_absolute' to %d", m_parameters.focus);
-      m_camera->set_v4l_parameter("focus_absolute", m_parameters.focus);
-    }
+  if (m_camera->set_auto_focus(m_parameters.autofocus)) {
+    RCLCPP_INFO(this->get_logger(), "Set autofocus to %d", m_parameters.autofocus);
+  }
+  if (!m_parameters.autofocus && m_parameters.focus >= 0 &&
+    m_camera->set_v4l_control(V4L2_CID_FOCUS_ABSOLUTE, m_parameters.focus))
+  {
+    RCLCPP_INFO(this->get_logger(), "Set focus to %d", m_parameters.focus);
   }
 }
 

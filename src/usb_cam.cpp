@@ -649,32 +649,32 @@ void UsbCam::grab_image()
 // enables/disables auto focus
 bool UsbCam::set_auto_focus(int value)
 {
-  struct v4l2_queryctrl queryctrl;
-  struct v4l2_ext_control control;
+  return set_v4l_control(V4L2_CID_FOCUS_AUTO, value, value == 0);
+}
 
-  memset(&queryctrl, 0, sizeof(queryctrl));
-  queryctrl.id = V4L2_CID_FOCUS_AUTO;
-
-  if (-1 == usb_cam::utils::xioctl(m_fd, static_cast<int>(VIDIOC_QUERYCTRL), &queryctrl)) {
-    if (errno != EINVAL) {
-      std::cerr << "VIDIOC_QUERYCTRL" << std::endl;
-      return false;
-    } else {
-      std::cerr << "V4L2_CID_FOCUS_AUTO is not supported" << std::endl;
-      return false;
+bool UsbCam::set_v4l_control(uint32_t id, int value, bool optional)
+{
+  v4l2_queryctrl query = {};
+  query.id = id;
+  if (usb_cam::utils::xioctl(m_fd, VIDIOC_QUERYCTRL, &query) == -1) {
+    if (!optional || errno != EINVAL) {
+      std::cerr << "VIDIOC_QUERYCTRL for control " << id << ": " << strerror(errno) << std::endl;
     }
-  } else if (queryctrl.flags & V4L2_CTRL_FLAG_DISABLED) {
-    std::cerr << "V4L2_CID_FOCUS_AUTO is not supported" << std::endl;
     return false;
-  } else {
-    memset(&control, 0, sizeof(control));
-    control.id = V4L2_CID_FOCUS_AUTO;
-    control.value = value;
-
-    if (-1 == usb_cam::utils::xioctl(m_fd, static_cast<int>(VIDIOC_S_CTRL), &control)) {
-      std::cerr << "VIDIOC_S_CTRL" << std::endl;
-      return false;
+  }
+  if (query.flags & V4L2_CTRL_FLAG_DISABLED) {
+    if (!optional) {
+      std::cerr << "V4L2 control " << query.name << " is disabled" << std::endl;
     }
+    return false;
+  }
+
+  v4l2_control control = {};
+  control.id = id;
+  control.value = value;
+  if (usb_cam::utils::xioctl(m_fd, VIDIOC_S_CTRL, &control) == -1) {
+    std::cerr << "VIDIOC_S_CTRL for " << query.name << ": " << strerror(errno) << std::endl;
+    return false;
   }
   return true;
 }

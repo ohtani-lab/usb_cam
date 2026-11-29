@@ -219,7 +219,10 @@ public:
   // enables/disable auto focus
   bool set_auto_focus(int value);
 
-  // Set video device parameters
+  // Set a V4L2 control by ID. Optional controls may be absent or disabled.
+  bool set_v4l_control(uint32_t id, int value, bool optional = false);
+
+  // Set video device parameters by name.
   bool set_v4l_parameter(const std::string & param, int value);
   bool set_v4l_parameter(const std::string & param, const std::string & value);
 
